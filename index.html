@@ -36,15 +36,8 @@
     <div class="dialog">
       <h2 id="dlg-title"></h2>
       <div class="chips" id="dlg-chips"></div>
-      <textarea id="dlg-text" class="text" rows="3" placeholder="Своими словами… (Enter — новая строка)"></textarea>
-      <div class="rating-block">
-        <div class="rating-label">Удовольствие</div>
-        <div class="rating" id="dlg-pleasure"></div>
-      </div>
-      <div class="rating-block">
-        <div class="rating-label">Важность</div>
-        <div class="rating" id="dlg-importance"></div>
-      </div>
+      <div id="dlg-tasks"></div>
+      <button id="dlg-add" class="add" type="button">+ Добавить дело</button>
       <div class="dlg-actions">
         <button id="dlg-cancel" class="ghost" type="button">Отмена</button>
         <button id="dlg-save" class="primary" type="button">Сохранить</button>
@@ -92,6 +85,6 @@
     </div>
   </div>
 
-  <script type="module" src="app.js?v=16"></script>
+  <script type="module" src="app.js?v=17"></script>
 </body>
 </html>

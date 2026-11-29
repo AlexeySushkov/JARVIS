@@ -1,13 +1,12 @@
 import { clampRating } from './lib/slots.js';
-import { dayKey, todayKey, addDays, keyToDate } from './lib/dates.js';
+import { todayKey, addDays, keyToDate, mondayOf, weekKeys } from './lib/dates.js';
 import { buildDayViewModel } from './lib/view.js';
 import { getDay, putDay } from './lib/storage.js';
 import { serializeWeekDocx } from './lib/export.js';
-import { parseAnswer } from './lib/jarvis.js';
 import { formatBuild } from './lib/version.js';
 import { permissionLabel, formatSchedule } from './lib/notify-ui.js';
 
-const APP_VERSION = 'v1.5.0';
+const APP_VERSION = 'v1.6.0';
 
 // Расписание уведомлений: синхронизировано с vercel.json ("0 17 * * *").
 const NOTIFY_HOUR_UTC = 17;
@@ -19,16 +18,10 @@ const VAPID_PUBLIC_KEY = 'BF16OyIGb6GAxO-jYHR07H1PBRJ9FFp6Fm5Joe1zFSLLG3TF3up3hw
 const CHIPS = ['Сон', 'Еда', 'Сборы', 'Дорога', 'Школа', 'Домашка', 'Спорт', 'Прогулка', 'Хобби', 'Общение', 'Отдых', 'Игры/телефон', 'Другое'];
 const WEEKDAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 
-const state = { date: todayKey(), slot: null, chip: null, pleasure: null, importance: null };
+const state = { date: todayKey(), slot: null, chip: null, tasks: [] };
 
 function hourLabel(hhmm) { return String(parseInt(hhmm.split(':')[0], 10)); }
 function timeLabel(s) { return `${hourLabel(s.start)}–${hourLabel(s.end)}`; }
-
-function mondayOf(key) {
-  const d = keyToDate(key);
-  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
-  return dayKey(d);
-}
 
 function dayLabel(key) {
   return new Intl.DateTimeFormat('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' }).format(keyToDate(key));
@@ -46,12 +39,10 @@ function ratingButtons(container, value, onPick) {
   }
 }
 
-async function saveSlot(dateKey, slotId, activity, pleasure, importance) {
+async function saveSlot(dateKey, slotId, tasks) {
   const day = (await getDay(dateKey)) || { date: dateKey, mood: null, slots: [] };
-  const entry = { slotId, activity, pleasure: clampRating(pleasure), importance: clampRating(importance) };
-  const slot = day.slots.find((s) => s.slotId === slotId);
-  if (slot) Object.assign(slot, entry);
-  else day.slots.push(entry);
+  day.slots = (day.slots || []).filter((s) => s.slotId !== slotId);
+  if (tasks && tasks.length > 0) day.slots.push({ slotId, tasks });
   await putDay(day);
 }
 
@@ -115,30 +106,82 @@ async function render() {
   moodEl.appendChild(rating);
 }
 
-function renderPleasure() {
-  ratingButtons(document.getElementById('dlg-pleasure'), state.pleasure, (v) => {
-    state.pleasure = v;
-    renderPleasure();
-  });
-}
+function renderTasks() {
+  const container = document.getElementById('dlg-tasks');
+  container.innerHTML = '';
+  state.tasks.forEach((task, i) => {
+    const card = document.createElement('div');
+    card.className = 'task';
 
-function renderImportance() {
-  ratingButtons(document.getElementById('dlg-importance'), state.importance, (v) => {
-    state.importance = v;
-    renderImportance();
+    const head = document.createElement('div');
+    head.className = 'task-head';
+    const label = document.createElement('span');
+    label.className = 'task-label';
+    label.textContent = `Дело ${i + 1}`;
+    head.appendChild(label);
+    if (state.tasks.length > 1) {
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'task-del';
+      del.textContent = '✕';
+      del.setAttribute('aria-label', 'Удалить дело');
+      del.addEventListener('click', () => {
+        state.tasks.splice(i, 1);
+        renderTasks();
+      });
+      head.appendChild(del);
+    }
+    card.appendChild(head);
+
+    const text = document.createElement('textarea');
+    text.className = 'text task-text';
+    text.rows = 2;
+    text.placeholder = 'Например: уроки…';
+    text.value = task.activity ?? '';
+    text.addEventListener('input', () => {
+      task.activity = text.value;
+      state.chip = null;
+      buildChips();
+    });
+    card.appendChild(text);
+
+    const pleasureBlock = document.createElement('div');
+    pleasureBlock.className = 'rating-block';
+    pleasureBlock.innerHTML = '<div class="rating-label">Удовольствие</div>';
+    const pleasure = document.createElement('div');
+    pleasure.className = 'rating';
+    ratingButtons(pleasure, task.pleasure, (v) => {
+      task.pleasure = v;
+      renderTasks();
+    });
+    pleasureBlock.appendChild(pleasure);
+    card.appendChild(pleasureBlock);
+
+    const importanceBlock = document.createElement('div');
+    importanceBlock.className = 'rating-block';
+    importanceBlock.innerHTML = '<div class="rating-label">Важность</div>';
+    const importance = document.createElement('div');
+    importance.className = 'rating';
+    ratingButtons(importance, task.importance, (v) => {
+      task.importance = v;
+      renderTasks();
+    });
+    importanceBlock.appendChild(importance);
+    card.appendChild(importanceBlock);
+
+    container.appendChild(card);
   });
 }
 
 function openSlot(row) {
   state.slot = row;
-  state.chip = (row.activity && CHIPS.includes(row.activity)) ? row.activity : null;
-  state.pleasure = row.pleasure;
-  state.importance = row.importance;
+  state.chip = null;
+  state.tasks = row.tasks.length > 0
+    ? row.tasks.map((t) => ({ activity: t.activity, pleasure: t.pleasure, importance: t.importance }))
+    : [{ activity: '', pleasure: null, importance: null }];
   document.getElementById('dlg-title').textContent = `Что делала с ${hourLabel(row.start)} до ${hourLabel(row.end)}?`;
-  document.getElementById('dlg-text').value = row.activity || '';
   buildChips();
-  renderPleasure();
-  renderImportance();
+  renderTasks();
   document.getElementById('modal').hidden = false;
 }
 
@@ -152,8 +195,9 @@ function buildChips() {
     if (state.chip === c) b.classList.add('on');
     b.addEventListener('click', () => {
       state.chip = c;
-      document.getElementById('dlg-text').value = c;
+      if (state.tasks[0]) state.tasks[0].activity = c;
       buildChips();
+      renderTasks();
     });
     chipsEl.appendChild(b);
   }
@@ -166,20 +210,16 @@ function closeDlg() {
 
 async function saveDlg() {
   if (!state.slot) return;
-  const { activity } = parseAnswer(document.getElementById('dlg-text').value);
-  await saveSlot(state.date, state.slot.slotId, activity || null, state.pleasure, state.importance);
+  const tasks = state.tasks
+    .map((t) => ({
+      activity: String(t.activity ?? '').trim(),
+      pleasure: clampRating(t.pleasure),
+      importance: clampRating(t.importance),
+    }))
+    .filter((t) => t.activity !== '');
+  await saveSlot(state.date, state.slot.slotId, tasks);
   closeDlg();
   render();
-}
-
-async function currentWeekDays() {
-  const monday = mondayOf(todayKey());
-  const days = [];
-  for (let i = 0; i < 7; i++) {
-    const key = addDays(monday, i);
-    days.push((await getDay(key)) || { date: key, mood: null, slots: [] });
-  }
-  return { monday, days };
 }
 
 function downloadBlob(blob, filename) {
@@ -195,9 +235,13 @@ function downloadBlob(blob, filename) {
 }
 
 async function exportWeekDocx() {
-  const { monday, days } = await currentWeekDays();
+  const keys = weekKeys(state.date);
+  const days = [];
+  for (const key of keys) {
+    days.push((await getDay(key)) || { date: key, mood: null, slots: [] });
+  }
   const content = serializeWeekDocx(days);
-  downloadBlob(new Blob([content], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }), `Дневник_JARVIS_${monday}_${addDays(monday, 6)}.docx`);
+  downloadBlob(new Blob([content], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }), `Дневник_JARVIS_${keys[0]}_${keys[6]}.docx`);
 }
 
 function urlBase64ToUint8Array(base64) {
@@ -351,7 +395,10 @@ async function init() {
   document.getElementById('next').addEventListener('click', () => { state.date = addDays(state.date, 1); render(); });
   document.getElementById('dlg-cancel').addEventListener('click', closeDlg);
   document.getElementById('dlg-save').addEventListener('click', saveDlg);
-  document.getElementById('dlg-text').addEventListener('input', () => { state.chip = null; buildChips(); });
+  document.getElementById('dlg-add').addEventListener('click', () => {
+    state.tasks.push({ activity: '', pleasure: null, importance: null });
+    renderTasks();
+  });
   document.getElementById('export-docx').addEventListener('click', exportWeekDocx);
   document.getElementById('notify-open').addEventListener('click', openNotify);
   document.getElementById('notify-enable').addEventListener('click', enableNotify);
@@ -381,6 +428,9 @@ async function init() {
     }
   }
 
+  if (navigator.storage && navigator.storage.persist) {
+    try { await navigator.storage.persist(); } catch (err) {}
+  }
   registerPush();
 }
 

@@ -235,3 +235,41 @@ body {
 .rating-block { display: flex; flex-direction: column; gap: 6px; }
 .rating-label { font-size: 12px; color: var(--muted); }
 .dlg-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+.add {
+  width: 100%;
+  padding: 10px;
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+  color: var(--accent);
+  background: transparent;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.task {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px;
+  background: rgba(20, 45, 75, .45);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.task-head { display: flex; justify-content: space-between; align-items: center; }
+
+.task-label { font-size: 12px; color: var(--accent); font-weight: 600; }
+
+.task-del {
+  background: transparent;
+  border: none;
+  color: var(--muted);
+  font-size: 14px;
+  cursor: pointer;
+  padding: 2px 6px;
+}
+
+.task-del:active { color: #ff8a8a; }
+
+.task .text { min-height: 48px; }

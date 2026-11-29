@@ -1,6 +1,6 @@
-const CACHE = 'jarvis-v16';
+const CACHE = 'jarvis-v17';
 const ASSETS = [
-  '/', '/index.html', '/styles.css', '/app.js?v=16',
+  '/', '/index.html', '/styles.css', '/app.js?v=17',
   '/lib/slots.js', '/lib/dates.js', '/lib/view.js', '/lib/storage.js',
   '/lib/export.js', '/lib/jarvis.js', '/lib/version.js', '/lib/notify-ui.js',
   '/lib/docx.js',
