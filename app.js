@@ -18,7 +18,7 @@ const VAPID_PUBLIC_KEY = 'BF16OyIGb6GAxO-jYHR07H1PBRJ9FFp6Fm5Joe1zFSLLG3TF3up3hw
 const CHIPS = ['Сон', 'Еда', 'Сборы', 'Дорога', 'Школа', 'Домашка', 'Спорт', 'Прогулка', 'Хобби', 'Общение', 'Отдых', 'Игры/телефон', 'Другое'];
 const WEEKDAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 
-const state = { date: todayKey(), slot: null, chip: null, tasks: [] };
+const state = { date: todayKey(), slot: null, chip: null, tasks: [], active: 0 };
 
 function hourLabel(hhmm) { return String(parseInt(hhmm.split(':')[0], 10)); }
 function timeLabel(s) { return `${hourLabel(s.start)}–${hourLabel(s.end)}`; }
@@ -127,6 +127,7 @@ function renderTasks() {
       del.setAttribute('aria-label', 'Удалить дело');
       del.addEventListener('click', () => {
         state.tasks.splice(i, 1);
+        state.active = Math.min(state.active, state.tasks.length - 1);
         renderTasks();
       });
       head.appendChild(del);
@@ -143,6 +144,7 @@ function renderTasks() {
       state.chip = null;
       buildChips();
     });
+    text.addEventListener('focus', () => { state.active = i; });
     card.appendChild(text);
 
     const pleasureBlock = document.createElement('div');
@@ -176,6 +178,7 @@ function renderTasks() {
 function openSlot(row) {
   state.slot = row;
   state.chip = null;
+  state.active = 0;
   state.tasks = row.tasks.length > 0
     ? row.tasks.map((t) => ({ activity: t.activity, pleasure: t.pleasure, importance: t.importance }))
     : [{ activity: '', pleasure: null, importance: null }];
@@ -195,7 +198,8 @@ function buildChips() {
     if (state.chip === c) b.classList.add('on');
     b.addEventListener('click', () => {
       state.chip = c;
-      if (state.tasks[0]) state.tasks[0].activity = c;
+      const idx = Math.min(state.active, state.tasks.length - 1);
+      if (state.tasks[idx]) state.tasks[idx].activity = c;
       buildChips();
       renderTasks();
     });
@@ -397,6 +401,7 @@ async function init() {
   document.getElementById('dlg-save').addEventListener('click', saveDlg);
   document.getElementById('dlg-add').addEventListener('click', () => {
     state.tasks.push({ activity: '', pleasure: null, importance: null });
+    state.active = state.tasks.length - 1;
     renderTasks();
   });
   document.getElementById('export-docx').addEventListener('click', exportWeekDocx);
