@@ -6,7 +6,7 @@ import { serializeWeekDocx } from './lib/export.js';
 import { formatBuild } from './lib/version.js';
 import { permissionLabel, formatSchedule } from './lib/notify-ui.js';
 
-const APP_VERSION = 'v1.6.0';
+const APP_VERSION = 'v1.7.0';
 
 // Расписание уведомлений: синхронизировано с vercel.json ("0 17 * * *").
 const NOTIFY_HOUR_UTC = 17;
